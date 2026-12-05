@@ -41,9 +41,10 @@ Cuối thập niên 1970, Bjarne Stroustrup (Bell Labs) bắt đầu "C with Cla
 | C++14 | `constexpr` mạnh hơn, generic lambda |
 | C++17 | `if constexpr`, `std::optional`, `std::string_view`, structured bindings |
 | C++20 | Concepts, `std::span`, `consteval`, `constinit`, designated initializers |
-| C++23 | `std::expected`, `if consteval`, các cải tiến `constexpr` |
+| C++23 | `std::expected`, `if consteval`, các cải tiến `constexpr`; đã xuất bản dưới mã [ISO/IEC 14882:2024](https://www.iso.org/standard/83626.html) |
+| C++26 | Phiên bản kế tiếp, còn ở giai đoạn [dự thảo ISO](https://www.iso.org/standard/91179.html) tại lần rà 05/12/2026; không phải yêu cầu chạy ví dụ |
 
-**Khuyến nghị của sách:** dùng **C++20** khi toolchain hỗ trợ (GCC 10+ cho phần lớn tính năng). Nếu chip bị kẹt ở toolchain cũ, C++17 vẫn đủ cho 90% nội dung. Luôn kiểm tra bảng hỗ trợ tính năng của đúng phiên bản trình biên dịch bạn dùng.
+**Khuyến nghị của sách:** dùng **C++20** cho ví dụ chạy trên máy tính. Với firmware đang dùng C++17, đừng đổi cờ chỉ vì chuẩn mới hơn: hãy kiểm compiler và thư viện chuẩn đi cùng SDK, rồi thử đúng tính năng cần dùng (ví dụ `std::span`). Xem [bảng hỗ trợ chính thức của GCC](https://gcc.gnu.org/projects/cxx-status.html); hỗ trợ cú pháp không đồng nghĩa mọi tiện ích thư viện đều có trên board.
 
 ## Kiến thức: "C++ nhúng" nằm ở đâu
 
@@ -63,11 +64,12 @@ Cuối thập niên 1970, Bjarne Stroustrup (Bell Labs) bắt đầu "C with Cla
 Sách đi từ đáy lên: bạn luôn có thể quay về phần chung với C khi cần kiểm soát tuyệt đối. Trên thực tế các firmware C++ đều gọi lại thư viện C của nhà sản xuất chip (HAL/CMSIS), nên biết cả hai là bắt buộc.
 
 ## Ví dụ
-Chương trình đầu tiên bạn sẽ chạy trên PC:
+Chương trình đầu tiên chạy trên PC, **không cần board, cáp nạp hay toolchain ARM**. Nếu đã clone repo, chạy từ thư mục gốc như dưới đây; nếu chỉ đọc HTML, lưu đoạn mã thành `hello.cpp` và bỏ dòng `cd`:
 
 {{code:chapter-01/hello.cpp}}
 
 ```bash
+cd code/chapter-01
 g++ -std=c++20 -Wall -Wextra -o hello hello.cpp && ./hello
 ```
 

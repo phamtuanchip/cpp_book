@@ -22,15 +22,9 @@ Trên bàn debug, biến này được ISR đặt `true`. Nhưng ở bản relea
 ## Kiến thức
 
 ### 1. `volatile` nói gì và không nói gì
-`volatile T` buộc trình biên dịch:
-- Đọc thật từ bộ nhớ mỗi lần truy cập (không dùng giá trị đã cache trong thanh ghi CPU hay tối ưu bỏ đọc "trùng lặp").
-- Ghi thật mỗi lần gán (không gộp/loại bỏ các lần ghi liên tiếp mà nó cho là "thừa").
-- Giữ **thứ tự** các truy cập `volatile` so với nhau (không sắp xếp lại việc đọc/ghi hai biến `volatile` khác nhau).
+`volatile` yêu cầu trình biên dịch giữ các truy cập quan sát được theo quy tắc của triển khai. Ví dụ, hai lần đọc thanh ghi ở hai câu lệnh không được coi là chỉ một lần đọc thông thường. Nó **không** làm truy cập qua MMIO tự động bỏ qua cache phần cứng, cũng không biến mọi biểu thức thành một chuỗi đọc/ghi tuần tự. Loại vùng nhớ, độ rộng và thứ tự giao dịch phụ thuộc MCU, compiler và ngữ cảnh biểu thức. Xem [tài liệu volatile của GCC](https://gcc.gnu.org/onlinedocs/gcc/Volatiles.html).
 
-`volatile` **không** đảm bảo:
-- **Tính nguyên tử (atomicity)**: đọc-sửa-ghi một biến `volatile` (`x++`) vẫn có thể bị chen ngang giữa chừng bởi ISR hay lõi khác.
-- **Rào chắn bộ nhớ (memory barrier)** đầy đủ giữa CPU đa lõi: trên hệ đa lõi, thứ tự nhìn thấy bởi lõi khác cần thêm cơ chế đồng bộ (atomic với `memory_order`, hoặc lệnh rào chắn của kiến trúc).
-- Rằng biến đó là **thread-safe** theo nghĩa chuẩn C++ (`volatile` không phải công cụ đồng bộ hoá đa luồng — dù nó vẫn cần thiết khi biến được đổi bởi ISR).
+`volatile` không mang lại tính nguyên tử, không tạo quan hệ đồng bộ giữa các thread C++ và không thay thế rào chắn phần cứng. Với dữ liệu chia sẻ giữa các thread chuẩn, dùng `std::atomic` hoặc khóa phù hợp. Với ISR, kiểm tra quy ước toolchain và IRQ của đích: chỉ cân nhắc phép toán atomic thực sự lock-free và được SDK hỗ trợ ở ngữ cảnh ngắt, hoặc dùng vùng tới hạn ngắn phù hợp. Không giả định mọi `std::atomic<T>` đều gọi được an toàn từ ISR.
 
 ### 2. Memory-Mapped I/O (MMIO): thanh ghi phần cứng là địa chỉ bộ nhớ
 
@@ -60,10 +54,10 @@ So với cách viết `#define`/con trỏ rời rạc cho từng thanh ghi (chư
 | Đọc-sửa-ghi an toàn? | Không | Có (`fetch_add`, `compare_exchange`...) |
 | Chi phí | Không thêm lệnh (chỉ ảnh hưởng tối ưu hoá) | Có thể thêm lệnh rào chắn/khoá tuỳ kiến trúc |
 | Dùng cho thanh ghi phần cứng | **Đúng** — bản chất MMIO là "đọc/ghi thật, không cache" | Không cần thiết, đôi khi không hợp lệ với vùng MMIO |
-| Dùng cho biến chia sẻ ISR ↔ main, chỉ đọc/ghi đơn giản một hướng | Đủ (một người ghi, một người đọc, kiểu đủ nhỏ để đọc/ghi nguyên tử tự nhiên trên kiến trúc đó) | Cũng đúng, và rõ ràng hơn về ý định |
-| Dùng cho bộ đếm được cả ISR lẫn main cùng tăng | **Không đủ** (đọc-sửa-ghi không nguyên tử) | **Cần** |
+| Chia sẻ ISR ↔ main | Không có bảo đảm di động; chỉ dùng theo quy ước SDK đã kiểm chứng | Chỉ dùng trong ISR nếu phép toán là lock-free và SDK/kiến trúc cho phép |
+| Biến chia sẻ giữa các thread chuẩn | Không phải cơ chế đồng bộ | Dùng atomic hoặc dùng khóa nếu cần bảo vệ bất biến nhiều biến |
 
-Quy tắc thực dụng: **thanh ghi phần cứng → `volatile`**; **biến chia sẻ với ISR/luồng khác mà có đọc-sửa-ghi hoặc cần đảm bảo thứ tự → `std::atomic`**. Nhiều dự án dùng cả hai cho cùng một biến khi cần (ví dụ `volatile std::atomic<uint32_t>` cho thanh ghi vừa MMIO vừa có thao tác đọc-sửa-ghi từ phần mềm — hiếm, nhưng có).
+Đừng đặt `std::atomic<T>` trực tiếp lên thanh ghi MMIO. Truy cập thanh ghi qua định nghĩa của hãng, bảo toàn kiểu truy cập và giao thức thiết bị. Chẳng hạn, ưu tiên thanh ghi set/clear riêng nếu phần cứng có, thay vì giả định phép đọc-sửa-ghi luôn hợp lệ.
 
 ## Góc nhúng
 - Đọc-sửa-ghi thanh ghi (`gpio->moder |= ...`) không phải phép toán nguyên tử: nếu cả main loop lẫn ISR cùng sửa **cùng một thanh ghi**, cần tắt ngắt tạm thời (critical section) quanh thao tác đó — chương về ngắt (Phần 6) đi sâu hơn.
@@ -80,9 +74,9 @@ Quy tắc thực dụng: **thanh ghi phần cứng → `volatile`**; **biến ch
 1. Thêm thanh ghi `pupdr` (pull-up/pull-down) vào `GpioRegs` đúng vị trí offset của STM32 thật (tra datasheet) và viết hàm cấu hình pull-up cho một chân.
 2. Đánh dấu `idr` là `const volatile std::uint32_t` (chỉ đọc) và thử ghi vào nó — đọc thông báo lỗi biên dịch.
 3. Viết một cờ `volatile bool` được ISR giả lập đặt và vòng lặp chính xoá; đo bằng Compiler Explorer xem `-O0` và `-O2` có sinh assembly khác nhau cho vòng lặp chờ hay không nếu **bỏ** `volatile`.
-4. Giải thích vì sao `std::atomic<uint32_t> counter; counter++;` an toàn khi cả ISR và main cùng gọi, còn `volatile uint32_t counter; counter++;` thì không, dù cả hai đều "nhìn thấy" giá trị mới nhất.
+4. So sánh phép tăng bộ đếm của hai thread C++ với phép tăng từ ISR. Khi chuyển sang ISR, kiểm tra `is_always_lock_free` trên toolchain đích và tra tài liệu SDK; nếu không thỏa điều kiện, đề xuất vòng đệm phân quyền hoặc vùng tới hạn phù hợp.
 
 ## Tóm tắt
-- `volatile` buộc đọc/ghi thật và giữ thứ tự tương đối giữa các truy cập `volatile`; nó không đảm bảo tính nguyên tử hay đồng bộ đa luồng.
+- `volatile` giữ truy cập quan sát được theo quy tắc của triển khai; nó không đảm bảo tính nguyên tử hay đồng bộ đa luồng.
 - Mô hình hoá thanh ghi ngoại vi bằng struct có trường `volatile`, ép kiểu một lần từ địa chỉ cơ sở — sạch và tái dùng được hơn định nghĩa rời rạc.
-- Thanh ghi phần cứng dùng `volatile`; biến chia sẻ cần đọc-sửa-ghi an toàn giữa ISR/luồng dùng `std::atomic`.
+- Thanh ghi phần cứng dùng định nghĩa và giao thức của nhà sản xuất. Đồng bộ giữa thread và bảo vệ ISR là hai bài toán khác nhau.

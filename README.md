@@ -93,6 +93,18 @@ cpp_book/
 
 ## 5. Ví dụ mẫu (bắt buộc cho mỗi chương)
 
+Từ thư mục gốc repo, chạy trên máy host có Node, npm và g++:
+
+```bash
+npm ci
+npm run check
+npm run build:html
+npm run verify
+npm run verify -- --run --check-output chapter-01 chapter-21
+```
+
+Mở `dist/index.html` để đọc bản vừa dựng. `verify` mặc định chỉ kiểm tra biên dịch; lệnh cuối thực sự chạy ví dụ của hai chương và so với output đã lưu, không ghi đè file. Ví dụ host giả lập thanh ghi không thay thế kiểm trên MCU.
+
 Quy tắc: **không ví dụ nào được đưa vào sách nếu chưa biên dịch và chạy thành công**. Output thật được ghi vào `*.runout.txt` và chèn vào chương bằng script, không viết tay.
 
 ### 5.1 Ví dụ cơ bản — `code/chapter-01/hello.cpp`
